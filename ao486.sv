@@ -1020,12 +1020,12 @@ module acompr
 
 localparam [3:0] comp_f1 = 4;
 localparam [3:0] comp_a1 = 2;
-localparam       comp_x1 = ((32767 * (comp_f1 - 1)) / ((comp_f1 * comp_a1) - 1)) + 1; // +1 to make sure it won't overflow
+localparam       comp_x1 = ((32767 * (comp_f1 - 1)) / ((comp_f1 * comp_a1) - 1)) + 1;
 localparam       comp_b1 = comp_x1 * comp_a1;
 
 localparam [3:0] comp_f2 = 8;
 localparam [3:0] comp_a2 = 4;
-localparam       comp_x2 = ((32767 * (comp_f2 - 1)) / ((comp_f2 * comp_a2) - 1)) + 1; // +1 to make sure it won't overflow
+localparam       comp_x2 = ((32767 * (comp_f2 - 1)) / ((comp_f2 * comp_a2) - 1)) + 1;
 localparam       comp_b2 = comp_x2 * comp_a2;
 
 always @(posedge clk) begin
@@ -1039,7 +1039,8 @@ always @(posedge clk) begin
 	v2  <= (v < comp_x2[15:0]) ? (v * comp_a2) : (((v - comp_x2[15:0])/comp_f2) + comp_b2[15:0]);
 	vs1 <= vs;
 
-	v3  <= mode ? v2 : v1;
+	// The curve reaches 32768..32771 at the top of the range: saturate, or the sign flips
+	v3  <= (mode ? v2[15] : v1[15]) ? 16'h7FFF : mode ? v2 : v1;
 	vs3 <= vs1;
 
 	out <= vs3 ? -v3 : v3;
