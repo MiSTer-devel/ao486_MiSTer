@@ -441,6 +441,7 @@ iobus iobus
 (
 	.clk               (clk_sys),
 	.reset             (reset),
+	.clock_rate        (clock_rate),
 
 	.cpu_read_do       (cpu_io_read_do),
 	.cpu_read_address  (cpu_io_read_address),
