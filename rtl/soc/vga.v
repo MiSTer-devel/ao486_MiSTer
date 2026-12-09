@@ -1071,8 +1071,10 @@ wire [7:0] plane_ram_q [3:0];
 // The character select function is enabled when the Character Font Select A/B values differ
 wire char_map_select = (memory_char_map_a != memory_char_map_b);
 
-// Attribute bit 3 selects between character sets
-wire [2:0] memory_txt_map_number = char_map_select ? (plane_ram_q[1][3] ? memory_char_map_b : memory_char_map_a) : 3'b000;
+// Attribute bit 3 selects between the two character sets. When both fields name the same map, that map
+// is displayed, whichever it is: a font loaded into block 1-7 and selected for both sets (INT 10h
+// AX=1103h BL=05h for block 1) must not fall back to map 0.
+wire [2:0] memory_txt_map_number = plane_ram_q[1][3] ? memory_char_map_b : memory_char_map_a;
 
 // Note: In 64kb mode (16kb per plane) when seq_access_256kb is not set, only character maps 0 (offset 0k) and 4 (offset 8k) are available
 wire [2:0] memory_txt_font_sel = seq_access_256kb ? memory_txt_map_number : { memory_txt_map_number[2], 2'b00 };
