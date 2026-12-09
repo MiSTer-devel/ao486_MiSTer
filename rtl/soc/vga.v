@@ -1338,7 +1338,11 @@ dpram_difclk #(4,6,4,6) internal_palette_ram
 	.q_a            (host_palette_q),
 
 	.clk_b          (clk_vga),
-	.enable_b       (ce_video && attrib_pas && ~seq_screen_disable && ~vgareg_blank),
+	// Not gated with the blanking. vgareg_blank is the blanking one dot late: when the horizontal
+	// blanking ends in the character right before the picture, with no border character between
+	// them, the look-up of the first picture dot was skipped and the dot kept the border colour.
+	// The output is forced to black during blanking where vga_r/g/b are registered.
+	.enable_b       (ce_video && attrib_pas && ~seq_screen_disable),
 	.address_b      (pel_after_panning[3:0]),
 	.q_b            (pel_palette)
 );
@@ -1386,7 +1390,7 @@ dpram_difclk #(8,18,8,18) dac_ram
 	.q_a            (dac_read_q),
 
 	.clk_b          (clk_vga),
-	.enable_b       (ce_video && ~seq_screen_disable && ~vgareg_blank),
+	.enable_b       (ce_video && ~seq_screen_disable), // not gated with the blanking: see internal_palette_ram
 	.address_b      (pel_dac_index),
 	.q_b            (dac_color)
 );
