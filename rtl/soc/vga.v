@@ -951,9 +951,12 @@ generate
 				(graph_write_function==2'd2) ? (host_write_set[plane_i] &  graph_write_mask) | host_ram_reg[plane_i] :
 			  /*(graph_write_function==2'd3)*/ (host_write_set[plane_i] &  graph_write_mask) ^ host_ram_reg[plane_i]
 			) : (graph_write_mode==2'd3) ? ( // Write Mode 3
-				// Bit Mask
-				({8{graph_write_set_map[plane_i]}} &  host_write_mode_3_mask) |
-				            (host_ram_reg[plane_i] & ~host_write_mode_3_mask)
+				// The set/reset value passes the same logical function as the data of write modes 0 and 2;
+				// the rotated CPU data ANDed with the Bit Mask register stands in for the bit mask.
+				(graph_write_function==2'd0) ? ({8{graph_write_set_map[plane_i]}} &  host_write_mode_3_mask) | (host_ram_reg[plane_i] & ~host_write_mode_3_mask) :
+				(graph_write_function==2'd1) ? ({8{graph_write_set_map[plane_i]}} | ~host_write_mode_3_mask) & host_ram_reg[plane_i] :
+				(graph_write_function==2'd2) ? ({8{graph_write_set_map[plane_i]}} &  host_write_mode_3_mask) | host_ram_reg[plane_i] :
+			  /*(graph_write_function==2'd3)*/ ({8{graph_write_set_map[plane_i]}} &  host_write_mode_3_mask) ^ host_ram_reg[plane_i]
 			) : /*(graph_write_mode==2'd1)*/ ( // Write Mode 1
 				// Latch Copy
 				host_ram_reg[plane_i]
