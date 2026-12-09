@@ -43,7 +43,9 @@
 
 module host_if
     import opl3_pkg::*;
-(
+#(
+    parameter ENABLE_SW_DETECTION = 1'b1
+) (
     input wire clk, // opl3 clk
     input wire reset,
     input wire clk_host,
@@ -132,7 +134,7 @@ module host_if
         dout = address_p1 == 0 ? host_status_p1 : '1;
 
     generate
-    if (INSTANTIATE_TIMERS)
+    if (INSTANTIATE_TIMERS && ENABLE_SW_DETECTION)
         trick_sw_detection trick_sw_detection (
             .*
         );

@@ -3,6 +3,7 @@ module iobus
 (
 	input             clk,
 	input             reset,
+	input      [27:0] clock_rate,
 
 	input             cpu_read_do,
 	input      [15:0] cpu_read_address,
@@ -33,6 +34,27 @@ localparam S_READ      = 4;
 localparam S_READ_W    = 5;
 localparam S_READ_CHK  = 6;
 
+// Pace OPL accesses like an 8 MHz ISA bus: 12 BCLKs (1.5 us),
+// including command recovery. The normal byte cycle already takes 3 clocks.
+// clk_sys is dynamically reconfigured; use the rates from ao486.sv.
+reg [7:0] opl_extra_clks;
+always @* begin
+	case(clock_rate)
+		28'd15000000:  opl_extra_clks = 8'd23  - 8'd3;
+		28'd30000000:  opl_extra_clks = 8'd45  - 8'd3;
+		28'd56250000:  opl_extra_clks = 8'd85  - 8'd3;
+		28'd90000000:  opl_extra_clks = 8'd135 - 8'd3;
+		28'd100000000: opl_extra_clks = 8'd150 - 8'd3;
+		default:       opl_extra_clks = 8'd150 - 8'd3;
+	endcase
+end
+
+// All FM aliases in sound.v, including the shared CMS ports.
+wire opl_port = (bus_address[15:2] == (16'h0388 >> 2)) ||
+                (bus_address[15:2] == (16'h0220 >> 2)) ||
+                (bus_address[15:1] == (16'h0228 >> 1));
+reg [7:0] opl_wait;
+
 always @(posedge clk) begin
 	reg [2:0] state;
 	reg [1:0] cnt;
@@ -57,12 +79,14 @@ always @(posedge clk) begin
 		S_WRITE:
 			begin
 				bus_write <= 1;
+				opl_wait <= opl_port ? opl_extra_clks : 8'd0;
 				state <= S_WRITE_W;
 			end
 			
 		S_WRITE_W:
 			begin
-				state <= S_WRITE_CHK;
+				if(opl_wait != 0) opl_wait <= opl_wait - 1'b1;
+				else state <= S_WRITE_CHK;
 			end
 		
 		S_WRITE_CHK:
@@ -80,11 +104,13 @@ always @(posedge clk) begin
 		S_READ:
 			begin
 				bus_read <= 1;
+				opl_wait <= opl_port ? opl_extra_clks : 8'd0;
 				state <= S_READ_W;
 			end
 
 		S_READ_W:
-			state <= S_READ_CHK;
+			if(opl_wait != 0) opl_wait <= opl_wait - 1'b1;
+			else state <= S_READ_CHK;
 
 		S_READ_CHK:
 			if(~bus_wait) begin
@@ -103,7 +129,10 @@ always @(posedge clk) begin
 			end
 	endcase
 	
-	if(reset) state <= S_IDLE;
+	if(reset) begin
+		state <= S_IDLE;
+		opl_wait <= 0;
+	end
 end
 
 endmodule
