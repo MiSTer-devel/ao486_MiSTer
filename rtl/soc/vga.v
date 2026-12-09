@@ -822,7 +822,7 @@ wire [7:0] host_io_read_wire =
 	(io_c_read_valid && io_address == 4'hD)                      ? { seg_rd[3:0], seg_wr[3:0] } :
 	(io_c_read_valid && io_address == 4'hE)                      ? { 4'd0, graph_io_index } :
 	(io_c_read_valid && io_address == 4'hF)                      ? host_io_read_graph :
-	(io_d_read_valid && io_address == 4'h4)                      ? { 2'b0, crtc_io_index } :
+	((io_b_read_valid || io_d_read_valid) && io_address == 4'h4) ? { 2'b0, crtc_io_index } :
 	((io_b_read_valid || io_d_read_valid) && io_address == 4'h5) ? host_io_read_crtc :
 	(io_b_read_valid || io_d_read_valid)                         ? 8'hFF :
 	                                                               8'h00; // 6'h1A (Feature Control Register)
