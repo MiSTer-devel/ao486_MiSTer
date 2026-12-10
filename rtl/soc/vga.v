@@ -822,7 +822,7 @@ wire [7:0] host_io_read_wire =
 	(io_c_read_valid && io_address == 4'hD)                      ? { seg_rd[3:0], seg_wr[3:0] } :
 	(io_c_read_valid && io_address == 4'hE)                      ? { 4'd0, graph_io_index } :
 	(io_c_read_valid && io_address == 4'hF)                      ? host_io_read_graph :
-	(io_d_read_valid && io_address == 4'h4)                      ? { 2'b0, crtc_io_index } :
+	((io_b_read_valid || io_d_read_valid) && io_address == 4'h4) ? { 2'b0, crtc_io_index } :
 	((io_b_read_valid || io_d_read_valid) && io_address == 4'h5) ? host_io_read_crtc :
 	(io_b_read_valid || io_d_read_valid)                         ? 8'hFF :
 	                                                               8'h00; // 6'h1A (Feature Control Register)
@@ -951,9 +951,12 @@ generate
 				(graph_write_function==2'd2) ? (host_write_set[plane_i] &  graph_write_mask) | host_ram_reg[plane_i] :
 			  /*(graph_write_function==2'd3)*/ (host_write_set[plane_i] &  graph_write_mask) ^ host_ram_reg[plane_i]
 			) : (graph_write_mode==2'd3) ? ( // Write Mode 3
-				// Bit Mask
-				({8{graph_write_set_map[plane_i]}} &  host_write_mode_3_mask) |
-				            (host_ram_reg[plane_i] & ~host_write_mode_3_mask)
+				// The set/reset value passes the same logical function as the data of write modes 0 and 2;
+				// the rotated CPU data ANDed with the Bit Mask register stands in for the bit mask.
+				(graph_write_function==2'd0) ? ({8{graph_write_set_map[plane_i]}} &  host_write_mode_3_mask) | (host_ram_reg[plane_i] & ~host_write_mode_3_mask) :
+				(graph_write_function==2'd1) ? ({8{graph_write_set_map[plane_i]}} | ~host_write_mode_3_mask) & host_ram_reg[plane_i] :
+				(graph_write_function==2'd2) ? ({8{graph_write_set_map[plane_i]}} &  host_write_mode_3_mask) | host_ram_reg[plane_i] :
+			  /*(graph_write_function==2'd3)*/ ({8{graph_write_set_map[plane_i]}} &  host_write_mode_3_mask) ^ host_ram_reg[plane_i]
 			) : /*(graph_write_mode==2'd1)*/ ( // Write Mode 1
 				// Latch Copy
 				host_ram_reg[plane_i]
@@ -1071,8 +1074,10 @@ wire [7:0] plane_ram_q [3:0];
 // The character select function is enabled when the Character Font Select A/B values differ
 wire char_map_select = (memory_char_map_a != memory_char_map_b);
 
-// Attribute bit 3 selects between character sets
-wire [2:0] memory_txt_map_number = char_map_select ? (plane_ram_q[1][3] ? memory_char_map_b : memory_char_map_a) : 3'b000;
+// Attribute bit 3 selects between the two character sets. When both fields name the same map, that map
+// is displayed, whichever it is: a font loaded into block 1-7 and selected for both sets (INT 10h
+// AX=1103h BL=05h for block 1) must not fall back to map 0.
+wire [2:0] memory_txt_map_number = plane_ram_q[1][3] ? memory_char_map_b : memory_char_map_a;
 
 // Note: In 64kb mode (16kb per plane) when seq_access_256kb is not set, only character maps 0 (offset 0k) and 4 (offset 8k) are available
 wire [2:0] memory_txt_font_sel = seq_access_256kb ? memory_txt_map_number : { memory_txt_map_number[2], 2'b00 };
