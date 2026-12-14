@@ -74,89 +74,82 @@ module execute_offset(
 
 //------------------------------------------------------------------------------
 
-wire [31:0] e_pop_offset;
+wire        e_new_stack;
+
+wire        e_ret_imm_valid;
+wire [31:0] e_pop_ret_change;
+wire [31:0] e_pop_ret_offset;
 wire [31:0] e_push_offset;
-wire [31:0] e_task_switch_error_push;
-wire [31:0] e_push_real_int_offset;
-wire [31:0] e_leave_offset;
-wire [31:0] e_ret_offset;
-wire [31:0] e_iret_offset;
-wire [31:0] e_push_offset_for_call_int;
-wire [31:0] e_temp_esp_real_int;
-wire [31:0] e_temp_esp;
-wire [31:0] e_push_offset_for_call_2_int;
+wire [31:0] e_stack_push_base;
+wire [31:0] e_stack_push_change;
+wire [31:0] e_stack_push_offset;
 
 wire [31:0] e_final_offset;
 wire [31:0] e_new_stack_final_offset;
 
 //------------------------------------------------------------------------------
 
-assign e_pop_offset =
-    (exe_operand_16bit)?    esp + 32'd2 :
-                            esp + 32'd4;
-assign e_push_offset =
-    (exe_operand_16bit)?    esp - 32'd2 :
-                            esp - 32'd4;
+assign e_new_stack = offset_new_stack || offset_new_stack_minus || offset_new_stack_continue;
 
-assign e_task_switch_error_push =
-    (~(glob_param_3[17]))?  esp - 32'd2 :
-                            esp - 32'd4;
-                           
-assign e_push_real_int_offset = esp - 32'd2;
+// leave, pop, ret and iret share one add (base + 2/4/6/12 + ret immediate); the immediate is masked unless ret is selected
+assign e_ret_imm_valid = offset_ret && ~(offset_leave) && ~(offset_pop);
 
-assign e_leave_offset =
-    (exe_operand_16bit)?    ebp + 32'd2 :
-                            ebp + 32'd4;
-assign e_ret_offset =
-    (exe_operand_16bit)?    esp + 32'd2 + { {16{exe_decoder[23] & offset_ret_far_se}}, exe_decoder[23:8] } :
-                            esp + 32'd4 + { 16'd0, exe_decoder[23:8] };
-assign e_iret_offset =
-    (exe_operand_16bit)?    esp + 32'd6 :
-                            esp + 32'd12;
+assign e_pop_ret_change =
+    (offset_leave || offset_pop || offset_ret)? ((exe_operand_16bit)? 32'd2 : 32'd4) :
+                                                ((exe_operand_16bit)? 32'd6 : 32'd12); // iret
 
-assign e_push_offset_for_call_int =
-    (~(glob_param_1[19]))?  esp - 32'd2 :
-                            esp - 32'd4;
+assign e_pop_ret_offset =
+    ((offset_leave)? ebp : esp) + e_pop_ret_change +
+    { {16{exe_operand_16bit & exe_decoder[23] & offset_ret_far_se & e_ret_imm_valid}}, exe_decoder[23:8] & {16{e_ret_imm_valid}} };
 
-assign e_temp_esp_real_int = wr_stack_offset - 32'd2;
+assign e_push_offset = esp - ((exe_operand_16bit)? 32'd2 : 32'd4);
 
-assign e_temp_esp =
-    (exe_operand_16bit)?    wr_stack_offset - 32'd2 :
-                            wr_stack_offset - 32'd4;
-                                                          
-assign e_push_offset_for_call_2_int =
-    (~(glob_param_1[19]))?  wr_stack_offset - 32'd2 :
-                            wr_stack_offset - 32'd4; 
-               
+// new_stack_minus, new_stack_continue, call, call_int_same_first, call_int_same_next, int_real, int_real_next and task share one subtract;
+// base and amount are chosen in the original selector priority order
+assign e_stack_push_base =
+    (offset_new_stack_minus)?               glob_param_4 :
+    (e_new_stack || offset_call)?           wr_stack_offset :
+    (offset_call_int_same_first)?           esp :
+    (offset_call_int_same_next)?            wr_stack_offset :
+    (offset_int_real)?                      esp :
+    (offset_int_real_next)?                 wr_stack_offset :
+                                            esp; // task (also the default)
+
+assign e_stack_push_change =
+    (e_new_stack)?                                              ((~(glob_param_3[19]))? 32'd2 : 32'd4) :
+    (offset_call)?                                              ((exe_operand_16bit)?   32'd2 : 32'd4) :
+    (offset_call_int_same_first || offset_call_int_same_next)?  ((~(glob_param_1[19]))? 32'd2 : 32'd4) :
+    (offset_int_real || offset_int_real_next)?                  32'd2 :
+                                                                ((~(glob_param_3[17]))? 32'd2 : 32'd4); // task
+
+assign e_stack_push_offset = e_stack_push_base - e_stack_push_change;
+
 assign e_final_offset =
-    (offset_leave)?                 e_leave_offset :
-    (offset_pop)?                   e_pop_offset :
+    (offset_leave)?                 e_pop_ret_offset :
+    (offset_pop)?                   e_pop_ret_offset :
     (offset_enter_last)?            exe_address_effective :
-    (offset_ret)?                   e_ret_offset :
-    (offset_iret)?                  e_iret_offset :
+    (offset_ret)?                   e_pop_ret_offset :
+    (offset_iret)?                  e_pop_ret_offset :
     (offset_iret_glob_param_4)?     glob_param_4 :
     (offset_ret_imm)?               glob_param_4 + { 16'd0, exe_decoder[23:8] } :  
     (offset_esp)?                   esp :
-    (offset_call)?                  e_temp_esp :
+    (offset_call)?                  e_stack_push_offset :
     (offset_call_keep)?             wr_stack_offset :
-    (offset_call_int_same_first)?   e_push_offset_for_call_int :
-    (offset_call_int_same_next)?    e_push_offset_for_call_2_int :
-    (offset_int_real)?              e_push_real_int_offset :
-    (offset_int_real_next)?         e_temp_esp_real_int :
-    (offset_task)?                  e_task_switch_error_push :
+    (offset_call_int_same_first)?   e_stack_push_offset :
+    (offset_call_int_same_next)?    e_stack_push_offset :
+    (offset_int_real)?              e_stack_push_offset :
+    (offset_int_real_next)?         e_stack_push_offset :
+    (offset_task)?                  e_stack_push_offset :
                                     e_push_offset; // task_switch, call
 
 assign e_new_stack_final_offset =
-    (offset_new_stack)?                                 glob_param_4 :
-    (offset_new_stack_minus && ~(glob_param_3[19]))?    glob_param_4 - 32'd2 :
-    (offset_new_stack_minus)?                           glob_param_4 - 32'd4 :
-    (~(glob_param_3[19]))?                              wr_stack_offset - 32'd2 :
-                                                        wr_stack_offset - 32'd4;
+    (offset_new_stack)?             glob_param_4 :
+                                    e_stack_push_offset; // new_stack_minus, new_stack_continue
 assign exe_stack_offset =
-    ((offset_new_stack || offset_new_stack_minus || offset_new_stack_continue) && glob_descriptor[`DESC_BIT_D_B])?  e_new_stack_final_offset :
-    ((offset_new_stack || offset_new_stack_minus || offset_new_stack_continue))?                                    { 16'd0, e_new_stack_final_offset[15:0] } :
-    (ss_cache[`DESC_BIT_D_B])?                                                                                      e_final_offset :
-                                                                                                                    { 16'd0, e_final_offset[15:0] };
+    (e_new_stack && glob_descriptor[`DESC_BIT_D_B])?    e_new_stack_final_offset :
+    (e_new_stack)?                                      { 16'd0, e_new_stack_final_offset[15:0] } :
+    (ss_cache[`DESC_BIT_D_B])?                          e_final_offset :
+                                                        { 16'd0, e_final_offset[15:0] };
 assign exe_enter_offset = (ss_cache[`DESC_BIT_D_B])? e_push_offset : { esp[31:16], e_push_offset[15:0] };
 
 //------------------------------------------------------------------------------
@@ -169,4 +162,3 @@ wire _unused_ok = &{ 1'b0, exe_decoder[39:24], exe_decoder[7:0], ss_cache[63:55]
 //------------------------------------------------------------------------------
 
 endmodule
-
