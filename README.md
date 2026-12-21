@@ -43,7 +43,8 @@ Core options under Hardware:
 Optional programs and drivers:  https://github.com/MiSTer-devel/ao486_MiSTer/tree/master/releases/drv
 * MISTERFB.DRV/INF: Windows Video Driver
 * imgset.exe: Used for mounting fdd, cd, and ide drives. Run 'imgset' for options.
-* misterfs.exe:  You will need to copy this file to a VHD and run it using, "misterfs LETTER" where letter is the drive letter you want to mount the shared folder to.  Create a /games/ao486/shared folder and copy files named to the 8.3 filename standard (SFN - short filename). This allows for file copy from the shared folder and accessable from within dos on a mounted drive.  The tool is basic so it should be mainly used for file copy and not for running programs.
+* misterfs.exe:  You will need to copy this file to a VHD and run it using, "misterfs LETTER" where letter is the drive letter you want to mount the shared folder to.  Create a /games/ao486/shared folder and copy your files there. DOS only knows 8.3 names: a file with a longer one shows up with a short name such as LETTER~1.TXT. This allows for file copy from the shared folder and accessable from within dos on a mounted drive.  The tool is basic so it should be mainly used for file copy and not for running programs.
+* MFSLFN.VXD/INF: long file names for the misterfs drive in Windows 95. Copy both files to the VHD, right-click MFSLFN.INF, choose Install and restart Windows. misterfs.exe is still needed for DOS. See [sw/MiSTerFS/win95](https://github.com/MiSTer-devel/ao486_MiSTer/tree/master/sw/MiSTerFS/win95).
 * modem9x.inf: Used for Windows modem setup.
 * mpuctl.exe: tool for sending commands to the optional mt32-pi baremetal synth.  See reference below.
 * sbctl.exe: set Sound Blaster configs.  Supported: I5,I7,I10,H5,H1,T4,T6

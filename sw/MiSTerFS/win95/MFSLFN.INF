@@ -1,0 +1,41 @@
+; Long file names for the MiSTerFS drive in Windows 95.
+; Right-click this file and choose Install, then restart Windows.
+; To remove it: Control Panel, Add/Remove Programs.
+
+[Version]
+Signature="$CHICAGO$"
+
+[DestinationDirs]
+Driver=11               ; WINDOWS\SYSTEM
+Inf=17                  ; WINDOWS\INF
+
+[SourceDisksNames]
+1="MiSTerFS for Windows 95",,0
+
+[SourceDisksFiles]
+MFSLFN.VXD=1
+MFSLFN.INF=1
+
+[DefaultInstall]
+CopyFiles=Driver,Inf
+AddReg=Add
+
+[DefaultUninstall]
+DelFiles=Driver
+DelReg=Remove
+
+[Driver]
+MFSLFN.VXD
+
+[Inf]
+MFSLFN.INF
+
+[Add]
+HKLM,System\CurrentControlSet\Services\VxD\MFSLFN,StaticVxD,,"mfslfn.vxd"
+HKLM,System\CurrentControlSet\Services\VxD\MFSLFN,Start,1,00
+HKLM,Software\Microsoft\Windows\CurrentVersion\Uninstall\MFSLFN,DisplayName,,"MiSTerFS long file names"
+HKLM,Software\Microsoft\Windows\CurrentVersion\Uninstall\MFSLFN,UninstallString,,"rundll.exe setupx.dll,InstallHinfSection DefaultUninstall 132 %17%\MFSLFN.INF"
+
+[Remove]
+HKLM,System\CurrentControlSet\Services\VxD\MFSLFN
+HKLM,Software\Microsoft\Windows\CurrentVersion\Uninstall\MFSLFN
